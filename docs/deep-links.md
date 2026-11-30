@@ -2,6 +2,8 @@
 
 A self-hosted replacement for Firebase Dynamic Links. No third-party link service is used. Domain in use: `https://appgrinta.com`.
 
+> **Current identifier contract:** `POST /deeplinks` always takes one identifier field, `id`. For `league`, `match` and `team` its value is the Football API id (`league_id` / `fixture_id` / `team_id`); our internal id is not accepted for these three types. Every response keeps `target_type` + `target_id` (our internal id) and adds the external id as a separate helper key (`league_id` / `fixture_id` / `team_id`). `screen` is always present (`"0"`–`"4"` or `null`).
+
 ## 1) What the server provides
 
 ### Web pages
@@ -15,6 +17,8 @@ A self-hosted replacement for Firebase Dynamic Links. No third-party link servic
 | `/screen/{id}` | Share page for a screen number (`0` to `4`) with OG meta. |
 
 > These routes are outside the localization group, so there is no `/en/...` or `/ar/...` prefix.
+
+> `/post/{id}`, `/league/{id}`, `/match/{id}` and `/team/{id}` always take **our internal id** (the `target_id` returned by the API), not the Football API id. `/l/{code}` is the only route that takes a short code.
 
 ### Verification files
 - `https://appgrinta.com/.well-known/assetlinks.json` — contains both Android SHA-256 fingerprints.
@@ -54,6 +58,22 @@ Content-Type: application/json
 {"type": "league", "id": 4, "screen": "1"}
 ```
 
+Worked league example — `{"type":"league","id":542,"screen":"1"}` resolves the competition whose internal id is `33`. Shown below is the `data` object only:
+
+```json
+{
+  "code": "GR-QOFTCWNO",
+  "target_type": "league",
+  "target_id": 33,
+  "league_id": 542,
+  "screen": "1",
+  "path": "/league/33",
+  "web_url": "https://appgrinta.com/l/GR-QOFTCWNO"
+}
+```
+
+`id` in the request is the external `league_id` (`542`); `target_id` in the response is our internal competition id (`33`). They are deliberately different keys.
+
 | Body field | Required | Notes |
 |---|---|---|
 | `type` | yes | One of `post`, `league`, `match`, `team`, `screen`. |
@@ -70,6 +90,8 @@ For `league`, `match` and `team`, `id` is matched only against the external colu
 | `team` | Football API `team_id` | Internal team ids are not accepted. |
 | `screen` | screen number (`0`–`4`) | Labels are defined in `config/deeplinks.php`. |
 
+Lookup note: `league_id`, `fixture_id` and `team_id` are external columns and are not indexed. If the same external value exists on more than one row, the database returns the first match, so the external ids should be unique in the source data.
+
 Screen labels, used as the title/description of a `screen` link, are defined in `config/deeplinks.php` and can be renamed there:
 
 | Screen | Label |
@@ -82,7 +104,7 @@ Screen labels, used as the title/description of a `screen` link, are defined in 
 
 `screen` is **caller-supplied**, not derived from `target_type`. The server stores exactly what you sent and returns it on `resolve`, `click` and `claim`. If you omit it, the `screen` key is still present with a `null` value. `screen` is both a valid link type **and** a fixed key in every response.
 
-The same `target_type` + `target_id` + `screen` always returns the same code. A different `screen` for the same target returns a **different** code.
+The same `target_type` + `target_id` + `screen` always returns the same code. A different `screen` for the same target returns a **different** code. This is enforced by a unique key on `(target_type, target_id, screen)`, added in `database/migrations/2026_11_21_000001_add_screen_to_deep_links_table.php`. Run that migration on production with this release; without it, two screens of the same target cannot get different codes.
 
 ### Resolve a code
 ```http
@@ -101,6 +123,31 @@ POST /api/v1/deeplinks/claim
 {"code": "GR-XXXXXXXX"}
 ```
 Limited to 10 requests per minute per IP. A code is never consumed, so multiple devices can use the same share link.
+
+#### Rate limits
+| Endpoint | Limit per IP | Config |
+|---|---|---|
+| `POST /deeplinks` | 30 / minute | `DEEPLINK_CREATE_LIMIT` |
+| `POST /deeplinks/claim` | 10 / minute | `DEEPLINK_CLAIM_LIMIT` |
+| `GET /deeplinks/resolve`, `POST /deeplinks/click` | none | — |
+
+A 429 uses the framework's existing JSON shape — it is intentionally unchanged, so clients should keep their current handling.
+
+#### Error responses
+Application errors use the same envelope as a success, with `isSuccess: false`, `message: "error"`, `data: null` and the reason in `error`:
+
+```json
+{"isSuccess":false,"message":"error","additionalInfo":null,"data":null,"error":"Target not found","code":404}
+```
+
+| Status | `error` | When |
+|---|---|---|
+| 422 | `The id field is required.` | `id` omitted from the create body |
+| 422 | validation message | missing or invalid `type` / `id` (e.g. non-integer, negative) |
+| 422 | `Unknown screen` | `screen` outside `0`–`4`, or unknown `id` with `type: screen` |
+| 404 | `Target not found` | external id matches no target; scheduled post; internal id sent for league/match/team |
+| 404 | `Deep link not found` | `resolve` / `click` / `claim` with an unknown code |
+| 429 | framework standard | create or claim rate limit exceeded |
 
 ### Response shape
 
@@ -264,6 +311,8 @@ POST /api/v1/deeplinks/claim
 Then open the screen from `target_type` + `target_id` (or the extra `screen` / id keys).
 
 ## 5) Pre-release checklist
+- [ ] Run `php artisan migrate` — required for `2026_11_21_000001_add_screen_to_deep_links_table.php` (adds `screen` and the `(target_type, target_id, screen)` unique key).
+- [ ] `POST {"type":"league","id":<league_id>}` returns both `target_id` (internal) and `league_id` (external); match/team/post/screen still resolve.
 - [ ] `curl -I https://appgrinta.com/.well-known/apple-app-site-association` returns `200` and `application/json`.
 - [ ] `curl https://appgrinta.com/.well-known/assetlinks.json` contains both fingerprints.
 - [ ] Opening `/l/GR-...` on Android hands off to the installed app.
