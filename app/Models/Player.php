@@ -67,7 +67,14 @@ class Player extends Model
 
     public function getImagePathAttribute(): string
     {
-        return filter_var($this->image, FILTER_VALIDATE_URL)? $this->image : asset('storage/uploads/players_images/'.($this->image));
+        $image = $this->image ?: 'default.png';
+
+        if (filter_var($image, FILTER_VALIDATE_URL)) {
+            $path = parse_url($image, PHP_URL_PATH) ?: '';
+            $image = basename($path) ?: 'default.png';
+        }
+
+        return asset('storage/uploads/players_images/' . $image);
     }
     public function team(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
