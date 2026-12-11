@@ -12,8 +12,10 @@ class PostNotificationService
 
     /**
      * Send the push notification for a post to all clients (en + ar).
+     *
+     * @return bool true when the send attempt completed without exception
      */
-    public function send(Post $post): void
+    public function send(Post $post): bool
     {
         try {
             $tokens_en = array_filter(array_unique(array_merge(
@@ -65,12 +67,15 @@ class PostNotificationService
                 ]);
             }
 
+            return true;
         } catch (\Exception $e) {
             // Don't fail the post creation if notification fails
             Log::error('Auto post notification failed', [
                 'post_id' => $post->id,
                 'message' => $e->getMessage(),
             ]);
+
+            return false;
         }
     }
 }

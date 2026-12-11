@@ -29,10 +29,13 @@ class PublishScheduledPosts extends Command
         }
 
         foreach ($due as $post) {
-            $notifier->send($post);
-            $post->forceFill(['notified_at' => now()])->save();
-
-            $this->info("Sent notification for scheduled post #{$post->id}.");
+            $sent = $notifier->send($post);
+            if ($sent) {
+                $post->forceFill(['notified_at' => now()])->save();
+                $this->info("Sent notification for scheduled post #{$post->id}.");
+            } else {
+                $this->warn("Failed to send notification for scheduled post #{$post->id}; will retry on next run.");
+            }
         }
 
         return self::SUCCESS;

@@ -192,7 +192,6 @@ class PostsController extends Controller
         if (is_array($request->input('teams'))&& $request->input('teams')){
             $post->teams()->sync($request->input('teams'));
         }
-        $this->notifyIfDue($post);
         session()->flash('success', __('site.successfully.updated'));
         return redirect()->route('dashboard.posts.index');
     }
@@ -294,8 +293,11 @@ class PostsController extends Controller
         if ($post->published_at !== null && $post->published_at->isFuture()) {
             return;
         }
-        app(PostNotificationService::class)->send($post);
-        $post->forceFill(['notified_at' => now()])->save();
+
+        $sent = app(PostNotificationService::class)->send($post);
+        if ($sent) {
+            $post->forceFill(['notified_at' => now()])->save();
+        }
     }
 
 }
