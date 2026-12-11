@@ -12,8 +12,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Intervention\Image\Constraint;
-use Intervention\Image\Facades\Image;
 use Laravel\Ui\Presets\React;
 
 class SettingsController extends Controller

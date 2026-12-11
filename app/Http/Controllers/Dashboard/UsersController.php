@@ -18,8 +18,6 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Intervention\Image\Constraint;
-use Intervention\Image\Facades\Image;
 
 class UsersController extends Controller
 {
@@ -88,10 +86,8 @@ class UsersController extends Controller
         Storage::disk('public')->makeDirectory('uploads/user_images');
         if ($request->hasFile('image')) {
             $request_data['image']=time().'_'.$image->hashname();
-            Image::make($request->file('image'))
-                ->resize(800, 800, function (Constraint $constraint) {
-                    $constraint->aspectRatio();
-                })
+            \Intervention\Image\ImageManager::gd()->read($request->file('image'))
+                ->scaleDown(800, 800)
                 ->save(storage_path('app/public/uploads/user_images/'). $request_data['image']);
         }
         $user=User::create($request_data);
@@ -173,10 +169,8 @@ public function edit(string $local, $id)
                 Storage::disk('public')->delete('uploads/user_images/'.$user->image);
             }
             $request_data['image']=time().'_'.$image->hashname();
-            Image::make($request->file('image'))
-                ->resize(800, 800, function (Constraint $constraint) {
-                    $constraint->aspectRatio();
-                })
+            \Intervention\Image\ImageManager::gd()->read($request->file('image'))
+                ->scaleDown(800, 800)
                 ->save(storage_path('app/public/uploads/user_images/'). $request_data['image']);
         }
         $user->update($request_data);

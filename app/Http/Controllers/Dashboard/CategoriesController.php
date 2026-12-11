@@ -14,8 +14,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Intervention\Image\Constraint;
-use Intervention\Image\Facades\Image;
 use Mcamara\LaravelLocalization\Facades\LaravelLocalization;
 
 class CategoriesController extends Controller
@@ -143,10 +141,8 @@ class CategoriesController extends Controller
                 Storage::disk('public')->delete('uploads/category_images/'.$category->image);
             }
             $request_data['image']=time().'_'.$image->hashname();
-            Image::make($request->file('image'))
-                ->resize(800, 800, function (Constraint $constraint) {
-                    $constraint->aspectRatio();
-                })
+            \Intervention\Image\ImageManager::gd()->read($request->file('image'))
+                ->scaleDown(800, 800)
                 ->save(storage_path('app/public/uploads/category_images/'). $request_data['image']);
         }
         $category->update($request_data);

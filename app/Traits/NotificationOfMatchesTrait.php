@@ -384,12 +384,12 @@ trait NotificationOfMatchesTrait{
         }
 
         try {
-            $imageManager = new \Intervention\Image\ImageManager;
-            $img_canvas = $imageManager->canvas(120,115);
-            $img_canvas->insert($imageManager->make($img_right_local)->resize(79,73), 'top-left', 30, 0);
-            $img_canvas->insert($imageManager->make($img_left_local)->resize(79,73), 'top-left', 5, 40);
+            $imageManager = \Intervention\Image\ImageManager::gd();
+            $img_canvas = $imageManager->create(120, 115);
+            $img_canvas->place($imageManager->read($img_right_local)->resize(79, 73), 'top-left', 30, 0);
+            $img_canvas->place($imageManager->read($img_left_local)->resize(79, 73), 'top-left', 5, 40);
             $nameHash = Str::random(10);
-            $img_canvas->save(public_path()."/storage/vs_images/". $nameHash .".png", 100);
+            $img_canvas->save(public_path()."/storage/vs_images/". $nameHash .".png");
             return url('/')."/storage/vs_images/". $nameHash .".png";
         }catch (\Throwable $th) {
             return null;
