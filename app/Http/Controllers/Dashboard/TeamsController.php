@@ -51,7 +51,7 @@ class TeamsController extends Controller
                             $query->where('competitions.id', $competition_id);
                         });
                     }),Team::SEARCHFIELDS,$search);
-            return $this->showAll($items->get()->makeVisible('action'),['competition_id']);
+            return $this->showAllQuery($items, ['competition_id'], 200, ['action']);
         }
         $countries=Country::query()->get()->pluck('name','id')->toArray();
         $page_title = __('site.team.show');

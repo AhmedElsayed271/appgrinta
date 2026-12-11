@@ -42,7 +42,7 @@ class UsersController extends Controller
             $search=$query['generalSearch']??null;
 
             $items=$this->search(User::query(),User::SEARCHFIELDS,$search);
-            return $this->showAll($items->get());
+            return $this->showAllQuery($items, [], 200);
         }
         $page_title = __('site.user.show');
         $page_description = __('site.user.page_description');

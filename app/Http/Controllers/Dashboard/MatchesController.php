@@ -39,7 +39,7 @@ class MatchesController extends Controller
             $query=request()->has('query')? request()->input('query'):[];
             $search=$query['generalSearch']??null;
             $items=$this->search(Matche::query()->with(['team1','team2','competition']),Matche::SEARCHFIELDS,$search);
-            return $this->showAll($items->get()->makeVisible('action'));
+            return $this->showAllQuery($items, [], 200, ['action']);
         }
         $countries=Country::query()->get()->pluck('name','id')->toArray();
         $page_title = __('site.competition.show');

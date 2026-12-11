@@ -39,7 +39,7 @@ class CategoriesController extends Controller
             $query=request()->has('query')? request()->input('query'):[];
             $search=$query['generalSearch']??null;
             $items=$this->search(Category::query(),Category::SEARCHFIELDS,$search);
-            return $this->showAll($items->get()->load('parent')->makeVisible('action'));
+            return $this->showAllQuery($items, [], 200, ['action'], ['parent']);
         }
         $main_Categories=Category::query()->where('parent_id',null)->get()->pluck('name','id');
         $page_title = __('site.category.show');

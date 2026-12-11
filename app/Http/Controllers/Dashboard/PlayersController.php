@@ -42,7 +42,7 @@ class PlayersController extends Controller
             $query=request()->has('query')? request()->input('query'):[];
             $search=$query['generalSearch']??null;
             $items=$this->search(Player::query(),Player::SEARCHFIELDS,$search);
-            return $this->showAll($items->with('team')->get()->makeVisible('action'));
+            return $this->showAllQuery($items->with('team'), [], 200, ['action']);
         }
         $countries=Country::all()->pluck('name','id');
         $page_title = __('site.player.show');

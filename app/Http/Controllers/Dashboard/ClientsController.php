@@ -33,7 +33,7 @@ class ClientsController extends Controller
             $search=$query['generalSearch']??null;
 
             $items=$this->search(Client::query(),Client::SEARCHFIELDS,$search);
-            return $this->showAll($items->get()->makeVisible(['action']));
+            return $this->showAllQuery($items, [], 200, ['action']);
         }
         $page_title = __('site.client.show');
         $page_description = __('site.client.page_description');

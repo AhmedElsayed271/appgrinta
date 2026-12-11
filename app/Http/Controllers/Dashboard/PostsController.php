@@ -45,7 +45,7 @@ class PostsController extends Controller
             $query=request()->has('query')? request()->input('query'):[];
             $search=$query['generalSearch']??null;
             $items=$this->search(Post::query(),Post::SEARCHFIELDS,$search);
-            return $this->showAll($items->get()->load('category')->makeVisible('action'));
+            return $this->showAllQuery($items, [], 200, ['action'], ['category']);
         }
         $main_Categories=Category::query()->where('parent_id',null)->get()->pluck('name','id');
         $page_title = __('site.post.show');
@@ -61,9 +61,7 @@ class PostsController extends Controller
     public function create()
     {
         $main_Categories=Category::query()->where('parent_id',null)->get()->pluck('name','id');
-        // $teams=Team::query()->get()->pluck('name','id');
-        $teams=Team::query()->get();
-        // return $teams;
+        $teams = collect(); // teams are loaded via AJAX based on competition
         $competitions=Competition::query()->get()->pluck('name','id');
         $page_title = __('site.post.create');
 //        $page_description = __('site.category.description');
@@ -128,7 +126,7 @@ class PostsController extends Controller
     {
         $post_competitions=DB::table('post_competition')->where('post_id',$post->id)->get()->pluck('competition_id')->toArray();
         $post_teams=DB::table('post_team')->where('post_id',$post->id)->get()->pluck('team_id')->toArray();
-        $teams=Team::query()->get()->pluck('name','id');
+        $teams = collect(); // teams are loaded via AJAX based on competition
         $competitions=Competition::query()->get()->pluck('name','id');
         $post=$post->load('category');
         $main_Categories=Category::query()->where('parent_id',null)->get()->pluck('name','id');

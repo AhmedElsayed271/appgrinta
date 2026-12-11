@@ -37,7 +37,7 @@ class CountriesController extends Controller
             $query=request()->has('query')? request()->input('query'):[];
             $search=$query['generalSearch']??null;
             $items=$this->search(Country::query(),Country::SEARCHFIELDS,$search);
-            return $this->showAll($items->get()->makeVisible('action'));
+            return $this->showAllQuery($items, [], 200, ['action']);
         }
         $page_title = __('site.country.show');
         $page_description = __('site.category.page_description');

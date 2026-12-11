@@ -40,7 +40,7 @@ class MatchEventsController extends Controller
             $query=request()->has('query')? request()->input('query'):[];
             $search=$query['generalSearch']??null;
             $items=$this->search($match->events()->getQuery()->with(['player','team','team']),MatchEvent::SEARCHFIELDS,$search);
-            return $this->showAll($items->get()->makeVisible('action'));
+            return $this->showAllQuery($items, [], 200, ['action']);
         }
         $page_title = __('site.post.show');
         $page_description = __('site.post.page_description');

@@ -55,12 +55,12 @@ class CompetitionsController extends Controller
                 $completeSeason = $season.'-'. ($season + 1);
                 $data = Competition::query()->with('country')->whereIn('season', [$season, $completeSeason]);
                 $items=$this->search($data,Competition::SEARCHFIELDS,$search);
-                // return $this->showAll($items->get()->makeVisible('action'));
+                // return $this->showAllQuery($items, [], 200, ['action']);
             }else {
                 $items=$this->search(Competition::query()->with('country'),Competition::SEARCHFIELDS,$search);
             }
 
-            return $this->showAll($items->get()->makeVisible('action'));
+            return $this->showAllQuery($items, [], 200, ['action']);
         }
         $seasons = $this->getCurrentRecordedSeasons();
         $countries=Country::query()->get()->pluck('name','id')->toArray();
