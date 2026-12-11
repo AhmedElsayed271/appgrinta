@@ -109,6 +109,7 @@ Route::middleware('auth:api')->group(function() {
     Route::post('client/profile/update',            [ClientController::class, 'updateProfile']);
     Route::post('client/profile/updatelocale',      [ClientController::class, 'updatelocale']);
     Route::get('client/favourite_teams',            [ClientController::class, 'favouriteTeams']);
+    Route::get('client/favourite_teams_paginated',  [ClientController::class, 'favouriteTeamsPaginated']);
     Route::post('client/favourite_teams',           [ClientController::class, 'addToFavouriteTeam']);
     Route::delete('client/favourite_teams',         [ClientController::class, 'removeFromFavouriteTeam']);
     Route::get('client/favourite_competitions',     [ClientController::class, 'favouriteCompetitions']);

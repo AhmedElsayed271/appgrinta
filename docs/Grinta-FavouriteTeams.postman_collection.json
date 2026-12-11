@@ -2,7 +2,7 @@
     "info": {
         "_postman_id": "f2a6c9b1-3d4e-4f50-9a6b-7c8d9e0f1a2b",
         "name": "Grinta - Favourite Teams",
-        "description": "Postman collection for the favourite-teams APIs.\n\nAUTH: all requests require `auth:api` (Bearer token). Set the collection variable `token` to a valid client API token.\n\nBASE URL: `base_url` defaults to the local vhost `http://appgrinta_1.test/api/v1`. Change it to `https://appgrinta.com/api/v1` for production.\n\nRESPONSE ENVELOPE (same as the rest of the API):\n{\n  \"isSuccess\": true,\n  \"message\": \"success\",\n  \"additionalInfo\": null,\n  \"data\": [ ...teams... ],\n  \"error\": null,\n  \"code\": 200\n}\n\nTEAM OBJECT (TeamResource):\n{\n  \"id\": 583,            // internal team id (use this as team_id in add/remove)\n  \"team_id\": 50,        // external Football API team id\n  \"name\": \"Al Ahly\",\n  \"name_ar\": \"الاهلي\",\n  \"name_en\": \"Al Ahly\",\n  \"image_path\": \"https://appgrinta.com/storage/uploads/team_images/...\",\n  \"created_at\": \"...\",\n  \"updated_at\": \"...\"\n}\n\nNOTE: `GET/POST/DELETE /client/favourite_teams` all return the full favourite-teams list in `data`.",
+        "description": "Postman collection for the favourite-teams APIs.\n\nAUTH: all requests require `auth:api` (Bearer token). Set the collection variable `token` to a valid client API token.\n\nBASE URL: `base_url` defaults to the local vhost `http://appgrinta_1.test/api/v1`. Change it to `https://appgrinta.com/api/v1` for production.\n\nENDPOINTS:\n- GET /client/favourite_teams -> legacy full list (no pagination), for existing mobile behavior.\n- GET /client/favourite_teams_paginated?per_page=15&page=1 -> paginated response (data/links/meta).\n- POST /client/favourite_teams -> add team (returns full list).\n- DELETE /client/favourite_teams -> remove team (returns full list).\n\n`team_id` in add/remove is the internal teams.id (the `id` field in TeamResource).",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
     },
     "variable": [
@@ -56,29 +56,63 @@
                         "value": "Bearer {{token}}"
                     }
                 ],
+                "url": "{{base_url}}/client/favourite_teams",
+                "description": "Returns the authenticated client's favourite teams as a full list (legacy response, no pagination). Requires a valid Bearer token."
+            }
+        },
+        {
+            "name": "List favourite teams (paginated)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                            "pm.test('Response is success envelope', function () {",
+                            "    var json = pm.response.json();",
+                            "    pm.expect(json).to.have.property('isSuccess', true);",
+                            "    pm.expect(json).to.have.property('data');",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Accept",
+                        "value": "application/json"
+                    },
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{token}}"
+                    }
+                ],
                 "url": {
-                    "raw": "{{base_url}}/client/favourite_teams?per_page=15&page=1",
+                    "raw": "{{base_url}}/client/favourite_teams_paginated?per_page=15&page=1",
                     "host": [
                         "{{base_url}}"
                     ],
                     "path": [
                         "client",
-                        "favourite_teams"
+                        "favourite_teams_paginated"
                     ],
                     "query": [
                         {
                             "key": "per_page",
                             "value": "15",
-                            "description": "Optional. When sent (or page is sent), response switches to paginated shape (data/links/meta). Omit both to get the legacy full list."
+                            "description": "Items per page (min 2, max 50, default 15)."
                         },
                         {
                             "key": "page",
                             "value": "1",
-                            "description": "Optional page number."
+                            "description": "Page number."
                         }
                     ]
                 },
-                "description": "Returns the authenticated client's favourite teams. Requires a valid Bearer token.\n\n- Without `per_page`/`page`: returns the legacy full list in `data` (same as before).\n- With `per_page` or `page`: returns paginated `data` (`data`, `links`, `meta`) inside the same success envelope."
+                "description": "Returns the authenticated client's favourite teams as paginated data (data/links/meta) inside the same success envelope. Requires a valid Bearer token."
             }
         },
         {

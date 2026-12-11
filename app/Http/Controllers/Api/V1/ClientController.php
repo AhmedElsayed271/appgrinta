@@ -101,20 +101,21 @@ class ClientController extends Controller
     }
 
 
-    public function favouriteTeams(Request $request): \Illuminate\Http\JsonResponse
+    public function favouriteTeams(): \Illuminate\Http\JsonResponse
     {
         $client = Client::query()->findOrFail(auth()->user()->getAuthIdentifier());
-
-        if ($request->has('per_page') || $request->has('page')) {
-            $perPage = (int) $request->input('per_page', 15);
-            $perPage = max(2, min(50, $perPage));
-
-            $teams = $client->favouriteTeams()->paginate($perPage)->appends($request->query());
-
-            return $this->successResponse(TeamPaginationResource::make($teams), 200);
-        }
-
         return $this->showAll(TeamResource::collection($client->favouriteTeams()->get())->collection);
+    }
+
+    public function favouriteTeamsPaginated(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $client = Client::query()->findOrFail(auth()->user()->getAuthIdentifier());
+        $perPage = (int) $request->input('per_page', 15);
+        $perPage = max(2, min(50, $perPage));
+
+        $teams = $client->favouriteTeams()->paginate($perPage)->appends($request->query());
+
+        return $this->successResponse(TeamPaginationResource::make($teams), 200);
     }
     public function addToFavouriteTeam(Request $request): \Illuminate\Http\JsonResponse
     {
