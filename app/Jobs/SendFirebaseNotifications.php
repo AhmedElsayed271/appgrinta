@@ -29,16 +29,24 @@ class SendFirebaseNotifications implements ShouldQueue
 
         // Process in chunks of 500 to avoid memory issues
         $chunks = array_chunk($this->tokens, 500);
+        $lastException = null;
+        $sentAny = false;
 
         foreach ($chunks as $chunk) {
             try {
                 $firebaseService->sendNotification($chunk, $this->data, $this->notificationIds);
-            } catch (\Exception $e) {
+                $sentAny = true;
+            } catch (\Throwable $e) {
+                $lastException = $e;
                 Log::error('FCM chunk send failed', [
                     'message' => $e->getMessage(),
                     'tokens'  => count($chunk),
                 ]);
             }
+        }
+
+        if ($lastException !== null && !$sentAny) {
+            throw $lastException;
         }
     }
 }

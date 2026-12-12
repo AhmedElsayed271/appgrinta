@@ -99,8 +99,22 @@ trait Notify
             $notificationIds = $this->persistInApp($tokens, $data) ?: $notificationIds;
         }
 
-        // Always dispatch to job to avoid request timeout
-        dispatch(new SendFirebaseNotifications($tokens, $data, $notificationIds))->afterResponse();
+        // Send notifications reliably. "afterResponse + sync" can be skipped in some
+        // server setups, which caused posts to be marked as notified without FCM delivery.
+        $job = new SendFirebaseNotifications($tokens, $data, $notificationIds);
+        if (config('queue.default') === 'sync') {
+            try {
+                $job->handle();
+            } catch (\Throwable $e) {
+                Log::error('FCM notification dispatch failed (sync)', [
+                    'message' => $e->getMessage(),
+                    'tokens' => count($tokens),
+                ]);
+                throw $e;
+            }
+        } else {
+            dispatch($job);
+        }
     }
 
     /**

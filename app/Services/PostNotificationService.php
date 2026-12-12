@@ -68,7 +68,7 @@ class PostNotificationService
             }
 
             return true;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             // Don't fail the post creation if notification fails
             Log::error('Auto post notification failed', [
                 'post_id' => $post->id,
