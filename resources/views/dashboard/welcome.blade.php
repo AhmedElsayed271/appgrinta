@@ -217,7 +217,7 @@
                 </tr>
                 </thead>
                 <tbody>
-                @forelse (\App\Models\Matche::query()->whereDate('match_date', \Carbon\Carbon::now()->format('Y-m-d'))->with(['team1','team2','competition'])->get() as $key=>$value)
+                @forelse ($todayMatches as $key => $value)
                     <tr>
                         <td>
                             {{$key+1}}
@@ -247,6 +247,9 @@
                 @endforelse
                 </tbody>
             </table>
+            <div class="d-flex justify-content-center">
+                {{ $todayMatches->links() }}
+            </div>
         </div>
     </div>
     <div class="row">
@@ -283,7 +286,7 @@
                 </tr>
                 </thead>
                 <tbody>
-                @forelse (\App\Models\Matche::query()->whereDate('match_date', \Carbon\Carbon::now()->addDay()->format('Y-m-d'))->with(['team1','team2','competition'])->get() as $key=>$value)
+                @forelse ($tomorrowMatches as $key => $value)
                     <tr>
                         <td>
                             {{$key+1}}
@@ -313,6 +316,9 @@
                 @endforelse
                 </tbody>
             </table>
+            <div class="d-flex justify-content-center">
+                {{ $tomorrowMatches->links() }}
+            </div>
         </div>
     </div>
     <div class="row">
@@ -349,7 +355,7 @@
                 </tr>
                 </thead>
                 <tbody>
-                @forelse (\App\Models\Matche::query()->whereDate('match_date', \Carbon\Carbon::now()->subDay()->format('Y-m-d'))->with(['team1','team2','competition'])->get() as $key=>$value)
+                @forelse ($yesterdayMatches as $key => $value)
                     <tr>
                         <td>
                             {{$key+1}}
@@ -379,6 +385,9 @@
                 @endforelse
                 </tbody>
             </table>
+            <div class="d-flex justify-content-center">
+                {{ $yesterdayMatches->links() }}
+            </div>
         </div>
     </div>
 
