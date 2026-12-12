@@ -82,6 +82,7 @@ Route::middleware('auth:api')->group(function() {
 
     // Teams
     Route::get('teams',                                             [TeamsController::class, 'index']);
+    Route::get('teams_paginated',                                   [TeamsController::class, 'indexPaginated']);
     Route::post('in/teams',                                         [TeamsController::class, 'getTeam']);
     Route::get('search/teams',                                      [TeamsController::class, 'searchTeams']);
     Route::get('teams/{id}',                                        [TeamsController::class, 'show']);

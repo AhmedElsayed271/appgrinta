@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\CompetitionResource;
 use App\Http\Resources\MatchResource;
 use App\Http\Resources\PostPaginationResource;
+use App\Http\Resources\TeamPaginationResource;
 use App\Http\Resources\TeamResource;
 use App\Models\Competition;
 use App\Models\Matche;
@@ -23,6 +24,22 @@ class TeamsController extends Controller
     {
         return $this->showAll(TeamResource::collection(Team::all())->collection);
         // return $this->successResponse(TeamResource::collection(Team::all())->collection, 200);
+    }
+
+    public function indexPaginated(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $perPage = (int) $request->input('per_page', 15);
+        $perPage = max(2, min(50, $perPage));
+
+        $query = Team::query();
+        $name = $request->input('name', $request->input('search'));
+        if ($name !== null && $name !== '') {
+            $query = $this->search($query, Team::SEARCHFIELDS, $name);
+        }
+
+        $teams = $query->paginate($perPage)->appends($request->query());
+
+        return $this->successResponse(TeamPaginationResource::make($teams), 200);
     }
     public function show($id): \Illuminate\Http\JsonResponse
     {
