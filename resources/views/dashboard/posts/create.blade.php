@@ -14,7 +14,7 @@
         </div>
 
         <div class="card-body">
-            <form class="form" method="post" action="{{route('dashboard.posts.store')}}" enctype="multipart/form-data">
+            <form class="form" id="post-create-form" method="post" action="{{route('dashboard.posts.store')}}" enctype="multipart/form-data">
                 @csrf
                 <div class="card-body">
                     @foreach (LaravelLocalization::getSupportedLocales() as $locale => $properties)
@@ -162,7 +162,7 @@
 
 
                 <div class="card-footer">
-                    <button type="submit" class="btn btn-success font-weight-bold mr-2">{{__('site.operation.add')}}</button>
+                    <button type="submit" id="post-submit-btn" class="btn btn-success font-weight-bold mr-2">{{__('site.operation.add')}}</button>
                     <a href="{{route('dashboard.posts.index')}}" class="btn btn-light-success font-weight-bold">{{__('site.operation.back')}}</a>
                 </div>
             </form>
@@ -463,5 +463,16 @@
                 })
             })
         })
+
+
+        document.getElementById('post-create-form').addEventListener('submit', function () {
+            var btn = document.getElementById('post-submit-btn');
+            if (btn.dataset.submitted === '1') {
+                return false;
+            }
+            btn.dataset.submitted = '1';
+            btn.disabled = true;
+            btn.classList.add('spinner', 'spinner-white', 'spinner-right');
+        });
     </script>
 @endsection
