@@ -114,13 +114,28 @@ trait NotificationOfMatchesTrait{
             $playerNameAr = "من فريق ". $teamNotification->translate('ar')->name ." ";
         }
 
-        if ($type == "var") {
-            if ($detail == null || $detail == "") {
-                $NotificationBodyEn = $matches[0]["home_goals"] . "-" . $matches[0]["away_goals"] . "\n\r '" .  $data["time"]["elapsed"] . ($data['time']['extra'] == null ? '' : ' + '.$data['time']['extra']) . "   " . "There are a var now in match [VAR]";
-                $NotificationBodyAr = $matches[0]["away_goals"] . "-" . $matches[0]["home_goals"] . "\n\r '" .  $data["time"]["elapsed"] . ($data['time']['extra'] == null ? '' : ' + '.$data['time']['extra']) . "   " . " جاري مراجعة ال[VAR] حاليا";
-                $this->sendNotificationsToUsers($matches,$NotificationBodyEn,$NotificationBodyAr,false,false,null,$notifyType);
-                return true;
+        // ── VAR review ("جاري مراجعة الـVAR") ───────────────────────────────
+        // The live feed keeps reporting the same "VAR under review" event on
+        // every poll (once per minute) for as long as the review lasts, and
+        // this branch used to `return true` before the MatchEvent /
+        // checkEventSent dedupe below, so the same notice was pushed ~90 times
+        // per match. A review is identified by match + minute (+ stoppage), so
+        // remember that we already announced it and skip any repeat.
+        if ($type == "var" && ($detail == null || $detail == "")) {
+            $varKey = $this->varReviewKey(intval($data["time"]["elapsed"]), $data['time']['extra'] ?? null);
+
+            if ($this->varReviewAlreadyNotified($matchId, $varKey)) {
+                return false;
             }
+
+            // Mark before sending: a lost notice is far better than a flood of
+            // duplicates if the push itself fails or is slow.
+            $this->markVarReviewNotified($matchId, $varKey);
+
+            $NotificationBodyEn = $matches[0]["home_goals"] . "-" . $matches[0]["away_goals"] . "\n\r '" .  $data["time"]["elapsed"] . ($data['time']['extra'] == null ? '' : ' + '.$data['time']['extra']) . "   " . "There are a var now in match [VAR]";
+            $NotificationBodyAr = $matches[0]["away_goals"] . "-" . $matches[0]["home_goals"] . "\n\r '" .  $data["time"]["elapsed"] . ($data['time']['extra'] == null ? '' : ' + '.$data['time']['extra']) . "   " . " جاري مراجعة ال[VAR] حاليا";
+            $this->sendNotificationsToUsers($matches,$NotificationBodyEn,$NotificationBodyAr,false,false,null,$notifyType);
+            return true;
         }
 
         $extra = $data['time']['extra'] == null ? 0 : $data['time']['extra'];
@@ -371,6 +386,61 @@ trait NotificationOfMatchesTrait{
         }else{
             return true;
         }
+    }
+
+    /**
+     * Stable key for one VAR review: the minute (plus stoppage time) the
+     * review was announced at. The live feed keeps reporting the same review
+     * every minute, so the key stays identical for the whole review.
+     */
+    protected function varReviewKey(int $elapsed, $extra = null): string
+    {
+        $extra = intval($extra);
+
+        return 'var-' . $elapsed . ($extra > 0 ? '+'.$extra : '');
+    }
+
+    protected function varReviewAlreadyNotified($matchId, string $key): bool
+    {
+        $sentCsv = (string) Matche::where('id', $matchId)->value('notificationSent');
+        $sent    = array_values(array_filter(explode(',', $sentCsv)));
+
+        return in_array($key, $sent, true);
+    }
+
+    protected function markVarReviewNotified($matchId, string $key): void
+    {
+        $sentCsv = (string) Matche::where('id', $matchId)->value('notificationSent');
+        $sent    = array_values(array_filter(explode(',', $sentCsv)));
+
+        if (in_array($key, $sent, true)) {
+            return;
+        }
+
+        $sent[] = $key;
+        $sent   = array_values(array_unique($sent));
+
+        // `notificationSent` is a varchar(255) shared with the match statuses,
+        // so drop the oldest VAR markers if the list ever gets too long. The
+        // newest markers (the review currently in progress) are kept last.
+        while (strlen(implode(',', $sent)) > 200) {
+            $varEntries = array_values(array_filter($sent, fn ($v) => str_starts_with($v, 'var-')));
+
+            if (count($varEntries) <= 1) {
+                break;
+            }
+
+            array_shift($varEntries);
+
+            $sent = array_merge(
+                array_values(array_filter($sent, fn ($v) => !str_starts_with($v, 'var-'))),
+                $varEntries
+            );
+        }
+
+        Matche::where('id', $matchId)->update([
+            'notificationSent' => implode(',', $sent),
+        ]);
     }
 
     public function mergeImagesInOneImage($img_left_local, $img_right_local)

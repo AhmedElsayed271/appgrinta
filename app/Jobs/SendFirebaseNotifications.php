@@ -28,25 +28,44 @@ class SendFirebaseNotifications implements ShouldQueue
         $firebaseService = new FirebaseService();
 
         // Process in chunks of 500 to avoid memory issues
-        $chunks = array_chunk($this->tokens, 500);
-        $lastException = null;
-        $sentAny = false;
+        $chunks        = array_chunk($this->tokens, 500);
+        $hardFailures  = 0;
+        $sentAny       = false;
+        $firstFailure  = null;
 
         foreach ($chunks as $chunk) {
             try {
-                $firebaseService->sendNotification($chunk, $this->data, $this->notificationIds);
-                $sentAny = true;
+                $result = $firebaseService->sendNotification($chunk, $this->data, $this->notificationIds);
             } catch (\Throwable $e) {
-                $lastException = $e;
+                $hardFailures += count($chunk);
+                $firstFailure ??= $e;
                 Log::error('FCM chunk send failed', [
                     'message' => $e->getMessage(),
                     'tokens'  => count($chunk),
                 ]);
+
+                continue;
+            }
+
+            if (($result['sent'] ?? 0) > 0) {
+                $sentAny = true;
+            }
+
+            // Only real delivery failures (network / serialization) are worth
+            // retrying. Dead tokens are cleaned up and counted as "invalid",
+            // so a batch made only of uninstalled devices does not look like
+            // a failure and is not retried forever.
+            $hardFailures += (int) ($result['failed'] ?? 0);
+
+            if (($result['failed'] ?? 0) > 0) {
+                $firstFailure ??= new \RuntimeException(
+                    'FCM delivered ' . ($result['sent'] ?? 0) . ' of ' . ($result['attempted'] ?? 0) . ' notifications'
+                );
             }
         }
 
-        if ($lastException !== null && !$sentAny) {
-            throw $lastException;
+        if ($hardFailures > 0 && ! $sentAny) {
+            throw $firstFailure ?? new \RuntimeException('FCM: no notification could be delivered');
         }
     }
 }

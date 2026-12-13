@@ -44,6 +44,34 @@ class NotificationPersistence
         $bodyAr  = $data['body_ar'] ?? $body;
         $bodyEn  = $data['body_en'] ?? $body;
 
+        // Idempotency: a post notification may be retried (e.g. the first FCM
+        // attempt failed), and each retry used to insert another in-app row for
+        // every client. Reuse the row that already exists for this post/client
+        // pair instead of duplicating the bell entry.
+        $existingByClient = [];
+
+        if ($type === 'post' && is_string($payload) && $payload !== '') {
+            $decoded = json_decode($payload, true) ?: [];
+            $postId  = (string) ($decoded['post_id'] ?? '');
+
+            if ($postId !== '') {
+                $existingByClient = DB::table('notifications')
+                    ->where('type', 'post')
+                    ->whereIn('client_id', $clientIds)
+                    ->whereRaw("json_unquote(json_extract(data, '$.post_id')) = ?", [$postId])
+                    ->pluck('id', 'client_id')
+                    ->all();
+
+                if (count($existingByClient) > 0) {
+                    $clientIds = array_values(array_diff($clientIds, array_map('intval', array_keys($existingByClient))));
+
+                    if (count($clientIds) === 0) {
+                        return $existingByClient;
+                    }
+                }
+            }
+        }
+
         $now = now();
 
         $map = [];
@@ -99,7 +127,7 @@ class NotificationPersistence
             $map += $chunkMap;
         }
 
-        return $map;
+        return $existingByClient + $map;
     }
 
     /**

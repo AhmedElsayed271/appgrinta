@@ -47,8 +47,12 @@ class FirebaseService
 
     /**
      * @param  array<string,int|string>  $notificationIds  Map of fb_token => in-app notification id.
+     * @return array{attempted:int,sent:int,failed:int,invalid:int}
+     *         "invalid" counts dead tokens (unregistered / wrong app) that are
+     *         cleaned up; "failed" counts real delivery failures (network,
+     *         payload/serialization errors) that are worth retrying.
      */
-    public function sendNotification(array $tokens, array $data = [], array $notificationIds = []): void
+    public function sendNotification(array $tokens, array $data = [], array $notificationIds = []): array
     {
         $tokens = array_values(array_unique(array_filter($tokens, function ($token) {
             return is_string($token) && $token !== '';
@@ -56,7 +60,8 @@ class FirebaseService
 
         if (empty($tokens)) {
             Log::warning('FCM: sendNotification called with empty token list');
-            return;
+
+            return ['attempted' => 0, 'sent' => 0, 'failed' => 0, 'invalid' => 0];
         }
 
         $accessToken = $this->getAccessToken();
@@ -99,7 +104,10 @@ class FirebaseService
         // Send in parallel (bounded chunks) instead of one-by-one. Sending
         // sequentially took ~1s per token which risks PHP/FPM timeouts on large
         // token lists, causing notifications to never be delivered.
-        $results = [];
+        $results      = [];
+        $sentCount    = 0;
+        $failedCount  = 0;
+        $invalidCount = 0;
 
         foreach (array_chunk($tokens, 100) as $chunk) {
             try {
@@ -141,7 +149,14 @@ class FirebaseService
                     }
                 });
             } catch (\Throwable $e) {
-                Log::error('FCM pool failed', ['message' => $e->getMessage()]);
+                // The pool throws before any request is sent when the payload
+                // cannot be json_encoded (e.g. malformed UTF-8 in the body),
+                // so nothing from this chunk was delivered.
+                $failedCount += count($chunk);
+                Log::error('FCM pool failed', [
+                    'message' => $e->getMessage(),
+                    'tokens'  => count($chunk),
+                ]);
                 continue;
             }
 
@@ -152,6 +167,7 @@ class FirebaseService
 
         foreach ($results as $token => $response) {
             if (! $response instanceof \Illuminate\Http\Client\Response) {
+                $failedCount++;
                 Log::error('FCM send error', [
                     'token' => substr($token, 0, 30) . '...',
                     'error' => is_object($response)
@@ -178,11 +194,25 @@ class FirebaseService
                         ->where('fb_token', $token)
                         ->update(['fb_token' => null]);
 
-                    Log::info('FCM stale token removed from clients', [
+                    // Guests carry the same token and were never cleaned up,
+                    // so they kept receiving (and failing) forever.
+                    DB::table('guests')
+                        ->where('fb_token', $token)
+                        ->update(['fb_token' => null]);
+
+                    $invalidCount++;
+
+                    Log::info('FCM stale token removed from clients/guests', [
                         'token' => substr($token, 0, 30) . '...',
                     ]);
 
                     continue;
+                }
+
+                if (in_array($errorCode, ['INVALID_ARGUMENT', 'SENDER_ID_MISMATCH'], true)) {
+                    $invalidCount++;
+                } else {
+                    $failedCount++;
                 }
 
                 Log::error('FCM send failed', [
@@ -191,11 +221,28 @@ class FirebaseService
                     'body'   => $body,
                 ]);
             } else {
+                $sentCount++;
                 Log::info('FCM send success', [
                     'token'    => substr($token, 0, 30) . '...',
                     'response' => $response->json(),
                 ]);
             }
         }
+
+        if ($failedCount > 0) {
+            Log::warning('FCM batch finished with failures', [
+                'attempted' => count($tokens),
+                'sent'      => $sentCount,
+                'failed'    => $failedCount,
+                'invalid'   => $invalidCount,
+            ]);
+        }
+
+        return [
+            'attempted' => count($tokens),
+            'sent'      => $sentCount,
+            'failed'    => $failedCount,
+            'invalid'   => $invalidCount,
+        ];
     }
 }
